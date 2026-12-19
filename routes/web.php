@@ -1,65 +1,33 @@
 <?php
 
-use App\Models\Student;
-use Illuminate\Http\Request;
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\CourseController;
+use App\Http\Controllers\StudentController;
 use Illuminate\Support\Facades\Route;
-use Illuminate\Validation\Rule;
 
-Route::get('/', function () {
-    return redirect('/students');
-});
+// Public routes
+Route::get('/', fn () => redirect()->route('login'));
 
-Route::get('/students', function () {
-    return view('student.list', ['students' => Student::all()]);
-})->name('students.index');
+Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
+Route::post('/register', [AuthController::class, 'register'])->name('register.submit');
+Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
+Route::post('/login', [AuthController::class, 'login'])->name('login.submit');
 
-Route::get('/students/create', function () {
-    return view('student.create');
-});
+// Authenticated routes
+Route::middleware('auth')->group(function () {
+    Route::get('/dashboard', fn () => redirect()->route('courses.index'))->name('dashboard');
+    Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
-Route::post('/students', function (Request $request) {
-    $validated = $request->validate([
-        'name' => 'required|string|max:255',
-        'email' => 'required|email|max:255|unique:students,email',
-        'phone' => 'required|string|max:20',
-        'address' => 'nullable|string|max:500',
-        'date_of_birth' => 'nullable|date',
-    ]);
+    // Custom routes MUST come before the resource routes.
+    Route::get('courses/search', [CourseController::class, 'search'])->name('courses.search');
+    Route::resource('courses', CourseController::class);
 
-    $student = Student::create($validated);
+    Route::get('/students/data', [StudentController::class, 'data'])->name('students.data');
+    Route::resource('students', StudentController::class);
 
-    return redirect()->route('students.index')
-        ->with('success', "Student {$student->name} created successfully!");
-});
-
-Route::get('/students/{id}', function ($id) {
-    return view('student.detail', ['student' => Student::findOrFail($id)]);
-});
-
-Route::get('/students/{id}/edit', function ($id) {
-    return view('student.edit', ['student' => Student::findOrFail($id)]);
-});
-
-Route::put('/students/{id}', function (Request $request, $id) {
-    $student = Student::findOrFail($id);
-
-    $validated = $request->validate([
-        'name' => 'required|string|max:255',
-        'email' => ['required', 'email', 'max:255',
-            Rule::unique('students')->ignore($student->id)],
-        'phone' => 'required|string|max:20',
-        'address' => 'nullable|string|max:500',
-        'date_of_birth' => 'nullable|date',
-    ]);
-
-    $student->update($validated);
-
-    return redirect('/students/' . $student->id)
-        ->with('success', 'Student updated successfully!');
-});
-
-Route::delete('/students/{id}', function ($id) {
-    Student::findOrFail($id)->delete();
-
-    return redirect('/students')->with('success', 'Student deleted successfully!');
+    Route::middleware('admin')->group(function () {
+        Route::get('/admin/dashboard', function () {
+            return view('admin.dashboard');
+        })->name('admin.dashboard');
+    });
 });
